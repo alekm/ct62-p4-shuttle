@@ -125,7 +125,7 @@ PARTS = {
  "#FLG2": ("power", "PWR_FLAG", "PWR_FLAG", "", (73.66, 170.18), {"1": "VBUS_F"}),
 }
 NOTES = [   # one block, bottom left, clear of the parts
- "CT62 slot shuttle rev A.2 - Contains FCC ID: 2A2GJ-HT-CT62 - hardware CERN-OHL-P v2",
+ "CT62 slot shuttle rev A.2 - Contains FCC ID: 2A2GJ-HT-CT62 - hardware CERN-OHL-S v2",
  "POWER: U4 TPS2116 priority mux. VIN1 = panel 3V3 (J9-5), VIN2 = USB LDO. Reverse-blocking on both inputs: never back-feeds the panel or USB.",
  "  R12/R13 (1 % parts!) set the switchover at 2.54-3.06 V worst case. R14 holds the panel rail at 0 V when no panel is fitted. R15 bleeds VBUS to 0 V.",
  "UART: U6 (C3 TX -> panel RX) and U7 (panel TX -> C3 RX) isolate the two power domains (Ioff: both ports Hi-Z when either side is off).",

@@ -30,7 +30,7 @@
 - Frame limit: `MAX_FRAME = 176` bytes (MESHtop `linux/radio_link.h`).
 - Silkscreen: "Contains FCC ID: 2A2GJ-HT-CT62", band checkbox (US/EU), serial-number field, pin-1 mark.
 - Cost target: ≤ about $20 landed per assembled board at a 50-unit batch, excluding the antenna.
-- Licenses: hardware **CERN-OHL-P v2**; our firmware changes MIT-compatible.
+- Licenses: hardware **CERN-OHL-S v2** (was CERN-OHL-P until 2026-12-14); our firmware changes MIT-compatible.
 - **Ask the maintainer before:** any upstream PR or issue (MeshCore, MESHtop), any order or quote submission, and flashing their devices other than the LoRa-Shuttle and the new boards.
 
 ## Review Focus
@@ -195,7 +195,7 @@
 - Create: `hardware/ct62-slot-shuttle.kicad_pro`, `.kicad_sch`, `.kicad_pcb`
 - Create: `hardware/lib/shuttle.pretty/HT-CT62.kicad_mod`, `hardware/lib/shuttle.pretty/CrowPanel_Slot_2x1x7_15.50mm.kicad_mod`
 - Create: `hardware/lib/shuttle.kicad_sym`
-- Create: `LICENSE` (CERN-OHL-P v2) and `README.md` at the project root
+- Create: `LICENSE` (CERN-OHL-S v2) and `README.md` at the project root
 - Initialize: `git init` at the project root, if it isn't a repo yet
 
 **Interfaces:**

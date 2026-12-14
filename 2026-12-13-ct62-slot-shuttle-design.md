@@ -148,7 +148,7 @@ On V1.2 and later, Elecrow's own SX1262 module uses GPIO27/28 as IRQ and RESET. 
   - A quick RF check: the unit transmits an advert, and a known receiver (e.g. a fixed home station) logs its SNR.
   - Pass or fail is recorded per unit.
 - **Buyer documentation:** a one-page quick-start covering fitting it, the antenna, flashing, choosing "Serial (slot)" in MESHtop, and FCC labeling. Kept with the design files.
-- **Licensing** (Claude's proposal): hardware files under **CERN-OHL-P** (permissive, the hardware equivalent of MIT); firmware changes MIT-compatible to match MESHtop and MeshCore.
+- **Licensing** (Claude's proposal): hardware files under **CERN-OHL-S v2** (strongly reciprocal; changed from CERN-OHL-P on 2026-12-14 so modified boards publish their sources); firmware changes MIT-compatible to match MESHtop and MeshCore.
 
 ## 7. Firmware
 
