@@ -29,6 +29,17 @@ Sold as a **dev kit**: boards ship blank and the buyer flashes MeshCore (see
 | `hardware/fit-test/` | 1:1 paper fit test (`fit-test-1to1.pdf`) |
 | `reviews/` | Independent design reviews of each revision, and how each finding was resolved |
 
+## Contributors
+
+- **Astra (OpenAI Codex)** — Independent electrical design
+  review, USB routing, power integrity analysis, fabrication
+  verification, and automated regression testing.
+- **Claude (Anthropic, Claude Opus 5.5)** — Design spec and
+  implementation plan, schematic and board generators, KiCad
+  footprints and symbols, the design, board and fabrication
+  check suites, firmware patches, and resolving each review's
+  findings.
+
 ## Licenses
 - Hardware: **CERN-OHL-S v2** (strongly reciprocal, `LICENSE`). If you make and distribute boards from a modified version, you publish your modified design files under the same licence.
   SPDX: `CERN-OHL-S-2.0`. Source location: this repository.
