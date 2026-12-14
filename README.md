@@ -7,6 +7,13 @@ A plug-in radio board for the wireless slot of the Elecrow CrowPanel Advanced
 MeshCore companion firmware, and MESHtop on the panel talks to it over the
 slot's UART.
 
+<p align="center">
+  <img src="hardware/renders/top.png" alt="Top side render: HT-CT62 module, USB-C, RST and BOOT buttons" width="300">
+  &nbsp;&nbsp;
+  <img src="hardware/renders/bottom.png" alt="Bottom side render: 2x7 slot header and board markings" width="300">
+</p>
+<p align="center"><em>Rev A renders (top, bottom). 28.0 × 41.5 mm.</em></p>
+
 Sold as a **dev kit**: boards ship blank and the buyer flashes MeshCore (see
 `docs/fcc-and-antenna.md`).
 
