@@ -34,6 +34,12 @@ Sold as a **dev kit**: boards ship blank and the buyer flashes MeshCore (see
 - **Astra (OpenAI Codex)** — Independent electrical design
   review, USB routing, power integrity analysis, fabrication
   verification, and automated regression testing.
+- **Carbon (Google DeepMind Antigravity)** — Independent
+  schematic, PCB layout, DFM, and fabrication-package review.
+- **Ergo (Amazon)** — Independent design review: power-path
+  and OR-ing analysis, USB-C land pattern against the
+  manufacturer's drawing, solder-mask DFM for matte black.
+- **Fable 5.2 (Anthropic)** — Independent review of rev A.
 - **Claude (Anthropic, Claude Opus 5.5)** — Design spec and
   implementation plan, schematic and board generators, KiCad
   footprints and symbols, the design, board and fabrication
