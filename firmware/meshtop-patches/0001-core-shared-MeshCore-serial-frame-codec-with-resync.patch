@@ -1,0 +1,248 @@
+From e900588dcc7882d3cbbf98d16a28dd7af7caaca1 Mon Sep 17 00:00:00 2001
+From: CT62 Slot Shuttle contributors <ct62-slot-shuttle@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 03:06:09 -0500
+Subject: [PATCH 1/2] core: shared MeshCore serial frame codec with resync
+
+encodeFrame() and FrameDecoder for MeshCore's companion serial framing,
+with host tests (make -C sim frame-test): boot-log noise, oversize and
+zero lengths, split and back-to-back frames, reset mid-frame.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ sim/Makefile                        |   8 +++
+ sim/frametest/test_serial_frame.cpp | 103 ++++++++++++++++++++++++++++
+ src/core/serial_frame.cpp           |  48 +++++++++++++
+ src/core/serial_frame.h             |  37 ++++++++++
+ 4 files changed, 196 insertions(+)
+ create mode 100644 sim/frametest/test_serial_frame.cpp
+ create mode 100644 src/core/serial_frame.cpp
+ create mode 100644 src/core/serial_frame.h
+
+diff --git a/sim/Makefile b/sim/Makefile
+index 9a033cd..281fa5c 100644
+--- a/sim/Makefile
++++ b/sim/Makefile
+@@ -40,6 +40,14 @@ tiles-test: $(BUILD)/tiles-test
+ 	cd tiletest && test -f out/ids.txt || python3 make_fixtures.py
+ 	./$(BUILD)/tiles-test
+ 
++# wired-radio link logic: MeshCore serial framing and the slot pin-pair probe (no LVGL needed)
++FRAME_TEST_SRC := frametest/test_serial_frame.cpp $(ROOT)/src/core/serial_frame.cpp
++$(BUILD)/frame-test: $(FRAME_TEST_SRC) $(ROOT)/src/core/serial_frame.h
++	@mkdir -p $(BUILD)
++	$(CXX) -std=c++20 -Wall -Wextra -I$(ROOT)/src -o $@ $(FRAME_TEST_SRC)
++frame-test: $(BUILD)/frame-test
++	./$(BUILD)/frame-test
++
+ clean:
+ 	rm -rf $(BUILD)
+ 
+diff --git a/sim/frametest/test_serial_frame.cpp b/sim/frametest/test_serial_frame.cpp
+new file mode 100644
+index 0000000..f1c6815
+--- /dev/null
++++ b/sim/frametest/test_serial_frame.cpp
+@@ -0,0 +1,103 @@
++// Host test of MeshCore's serial framing (src/core/serial_frame.cpp): make -C sim frame-test
++#include "core/serial_frame.h"
++#include <cassert>
++#include <cstdio>
++#include <cstring>
++#include <string>
++#include <vector>
++
++using namespace st;
++using Bytes = std::vector<uint8_t>;
++
++// feed bytes to a decoder, collect every frame it completes
++static std::vector<Bytes> feed(FrameDecoder &d, const Bytes &in) {
++  std::vector<Bytes> got;
++  Bytes out;
++  for (uint8_t b : in)
++    if (d.push(b, out)) got.push_back(out);
++  return got;
++}
++
++static void encode_basic() {
++  const uint8_t p[] = {0x01, 0x02};
++  assert((encodeFrame(p, 2) == Bytes{'<', 0x02, 0x00, 0x01, 0x02}));
++}
++
++static void encode_too_long() {
++  Bytes big(177, 0xAA);
++  assert(encodeFrame(big.data(), big.size()).empty());
++  Bytes max(176, 0xAA);
++  assert(encodeFrame(max.data(), max.size()).size() == 179);  // 176 is still allowed
++}
++
++static void decode_basic() {
++  FrameDecoder d;
++  auto got = feed(d, {'>', 0x03, 0x00, 0x0A, 0x0B, 0x0C});
++  assert(got.size() == 1 && (got[0] == Bytes{0x0A, 0x0B, 0x0C}));
++  assert(d.dropped() == 0);
++}
++
++static void decode_skips_boot_noise() {
++  FrameDecoder d;
++  const char *boot = "ESP-ROM:esp32c3-api1-20210207\r\nBuild:Feb  7 2021\r\nrst:0x1 (POWERON),boot:0xc\r\n";
++  Bytes in(boot, boot + strlen(boot));
++  Bytes frame = {'>', 0x02, 0x00, 0x05, 0x06};
++  in.insert(in.end(), frame.begin(), frame.end());
++  auto got = feed(d, in);
++  assert(got.size() == 1 && (got[0] == Bytes{0x05, 0x06}));
++  assert(d.dropped() == 0);
++}
++
++static void decode_oversize_resync() {
++  FrameDecoder d;
++  auto got = feed(d, {'>', 0xB1, 0x00, '>', 0x01, 0x00, 0x42});  // 177: impossible, then a good frame
++  assert(got.size() == 1 && (got[0] == Bytes{0x42}));
++  assert(d.dropped() == 1);
++}
++
++static void decode_split_bytes() {
++  FrameDecoder d;
++  Bytes out;
++  const Bytes a = {'>', 0x04}, b = {0x00, 0x01, 0x02, 0x03, 0x04};
++  int frames = 0;
++  for (uint8_t x : a) frames += d.push(x, out);
++  assert(frames == 0);
++  for (uint8_t x : b) frames += d.push(x, out);
++  assert(frames == 1 && (out == Bytes{0x01, 0x02, 0x03, 0x04}));
++}
++
++static void decode_back_to_back() {
++  FrameDecoder d;
++  auto got = feed(d, {'>', 0x01, 0x00, 0x11, '>', 0x02, 0x00, 0x21, 0x22});
++  assert(got.size() == 2 && (got[0] == Bytes{0x11}) && (got[1] == Bytes{0x21, 0x22}));
++}
++
++// a '>' followed by length 0 is a stray '>' in noise: skipped and counted, never a frame, never wedged
++static void decode_zero_length_resyncs() {
++  FrameDecoder d;
++  auto got = feed(d, {'>', 0x00, 0x00, '>', 0x01, 0x00, 0x33});
++  assert(got.size() == 1 && (got[0] == Bytes{0x33}));
++  assert(d.dropped() == 1);
++}
++
++static void decode_reset_discards_partial() {
++  FrameDecoder d;
++  Bytes out;
++  for (uint8_t x : Bytes{'>', 0x03, 0x00, 0x01}) d.push(x, out);  // radio reset mid-frame
++  d.reset();
++  auto got = feed(d, {'>', 0x01, 0x00, 0x09});
++  assert(got.size() == 1 && (got[0] == Bytes{0x09}));
++}
++
++int main() {
++  encode_basic();
++  encode_too_long();
++  decode_basic();
++  decode_skips_boot_noise();
++  decode_oversize_resync();
++  decode_split_bytes();
++  decode_back_to_back();
++  decode_zero_length_resyncs();
++  decode_reset_discards_partial();
++  puts("serial frame host test ok (9 tests)");
++}
+diff --git a/src/core/serial_frame.cpp b/src/core/serial_frame.cpp
+new file mode 100644
+index 0000000..a8bc6d1
+--- /dev/null
++++ b/src/core/serial_frame.cpp
+@@ -0,0 +1,48 @@
++#include "core/serial_frame.h"
++
++namespace st {
++
++std::vector<uint8_t> encodeFrame(const uint8_t *data, size_t len) {
++  if (len > SERIAL_MAX_FRAME) return {};
++  std::vector<uint8_t> out = {'<', (uint8_t)(len & 0xFF), (uint8_t)(len >> 8)};
++  out.insert(out.end(), data, data + len);
++  return out;
++}
++
++void FrameDecoder::reset() {
++  stage_ = WAIT_START;
++  want_ = 0;
++  buf_.clear();
++}
++
++bool FrameDecoder::push(uint8_t b, std::vector<uint8_t> &out) {
++  switch (stage_) {
++    case WAIT_START:
++      if (b == '>') stage_ = LEN_LO;
++      return false;
++    case LEN_LO:
++      want_ = b;
++      stage_ = LEN_HI;
++      return false;
++    case LEN_HI:
++      want_ |= (size_t)b << 8;
++      buf_.clear();
++      if (want_ == 0 || want_ > max_) {
++        dropped_++;
++        stage_ = WAIT_START;
++      } else {
++        stage_ = BODY;
++      }
++      return false;
++    case BODY:
++      buf_.push_back(b);
++      if (buf_.size() < want_) return false;
++      out.swap(buf_);
++      buf_.clear();
++      stage_ = WAIT_START;
++      return true;
++  }
++  return false;
++}
++
++}  // namespace st
+diff --git a/src/core/serial_frame.h b/src/core/serial_frame.h
+new file mode 100644
+index 0000000..607a4a9
+--- /dev/null
++++ b/src/core/serial_frame.h
+@@ -0,0 +1,37 @@
++// MeshCore's serial framing (its ArduinoSerialInterface), shared by every wired radio link:
++// a start byte, a 2-byte length (low byte first), then that many bytes.
++// The app sends '<' frames; the radio sends '>' frames.
++#pragma once
++#include <cstddef>
++#include <cstdint>
++#include <vector>
++
++namespace st {
++
++// MeshCore's MAX_FRAME_SIZE since its "+4 for transport codes" change
++static constexpr size_t SERIAL_MAX_FRAME = 176;
++
++// '<', length, payload. Empty if the payload is longer than SERIAL_MAX_FRAME.
++std::vector<uint8_t> encodeFrame(const uint8_t *data, size_t len);
++
++// Assembles '>' frames from a byte stream. Anything before a '>' (boot messages, noise) is skipped.
++// A length of 0 or over maxFrame means a stray '>' was latched onto: it is counted in dropped()
++// and the search for the next '>' starts again.
++class FrameDecoder {
++ public:
++  explicit FrameDecoder(size_t maxFrame = SERIAL_MAX_FRAME) : max_(maxFrame) {}
++  // true when out now holds one complete frame's payload
++  bool push(uint8_t b, std::vector<uint8_t> &out);
++  uint32_t dropped() const { return dropped_; }
++  void reset();  // forget a half-received frame (the radio reset, or the link was reopened)
++
++ private:
++  enum Stage : uint8_t { WAIT_START, LEN_LO, LEN_HI, BODY };
++  size_t max_;
++  Stage stage_ = WAIT_START;
++  size_t want_ = 0;
++  std::vector<uint8_t> buf_;
++  uint32_t dropped_ = 0;
++};
++
++}  // namespace st
+-- 
+2.51.0.windows.1
+

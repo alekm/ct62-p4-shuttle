@@ -1,0 +1,56 @@
+From bf8d48638da95fcc33b57016dd9f0932c4714a7c Mon Sep 17 00:00:00 2001
+From: CT62 Slot Shuttle contributors <ct62-slot-shuttle@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 03:04:36 -0500
+Subject: [PATCH] heltec_ct62: add slot companion (UART0) build targets
+
+Adds Heltec_ct62_companion_radio_slot: companion over UART1 on GPIO20/21
+(115200) for the CrowPanel P4 wireless-slot shuttle, plus native USB CDC
+for flashing/setup. TX LED removed because GPIO18 is a USB pin.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ variants/heltec_ct62/platformio.ini | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/variants/heltec_ct62/platformio.ini b/variants/heltec_ct62/platformio.ini
+index f98f8d4a..5d1bd47e 100644
+--- a/variants/heltec_ct62/platformio.ini
++++ b/variants/heltec_ct62/platformio.ini
+@@ -132,6 +132,34 @@ lib_deps =
+   ${esp32_ota.lib_deps}
+   densaugeo/base64 @ ~1.4.0
+ 
++[env:Heltec_ct62_companion_radio_slot]
++; CT62 slot shuttle for the Elecrow CrowPanel Advanced ESP32-P4 wireless slot.
++; Companion runs on two interfaces at once:
++;  - UART1 on GPIO20 (RX) / GPIO21 (TX), 115200 8N1 -> panel (MESHtop "Serial (slot)")
++;  - native USB CDC (GPIO18/19) -> PC, for flashing, setup and production test
++; GPIO18 is a USB pin here, so the board's TX LED is removed.
++extends = Heltec_ct62
++build_unflags =
++  -D P_LORA_TX_LED=18
++build_flags =
++  ${Heltec_ct62.build_flags}
++  -D ARDUINO_USB_MODE=1
++  -D ARDUINO_USB_CDC_ON_BOOT=1
++  -D MAX_CONTACTS=350
++  -D MAX_GROUP_CHANNELS=40
++  -D OFFLINE_QUEUE_SIZE=256
++  -D ENABLE_USB_INTERFACE
++  -D SERIAL_RX=20
++  -D SERIAL_TX=21
++;  -D MESH_PACKET_LOGGING=1
++;  -D MESH_DEBUG=1
++build_src_filter = ${Heltec_ct62.build_src_filter}
++  +<../examples/companion_radio/*.cpp>
++lib_deps =
++  ${Heltec_ct62.lib_deps}
++  ${esp32_ota.lib_deps}
++  densaugeo/base64 @ ~1.4.0
++
+ [env:Heltec_ct62_sensor]
+ extends = Heltec_ct62
+ build_flags =
+-- 
+2.51.0.windows.1
+

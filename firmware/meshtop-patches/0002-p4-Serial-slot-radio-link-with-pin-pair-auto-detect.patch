@@ -1,0 +1,471 @@
+From 921eed3d68c2d663b2102f4f4a3f6364513a36c8 Mon Sep 17 00:00:00 2001
+From: CT62 Slot Shuttle contributors <ct62-slot-shuttle@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 03:15:16 -0500
+Subject: [PATCH 2/2] p4: Serial (slot) radio link with pin-pair auto-detect
+
+A CT62 shuttle in the wireless slot running MeshCore companion firmware is
+used when the Radio name setting is "slot" (auto), "slot:53" (V1.1) or
+"slot:27" (V1.2+). The link tries GPIO53/54 then GPIO27/28 with a
+DEVICE_QUERY probe, reports "no radio" and retries when nothing answers,
+and pings a quiet radio, reporting it lost if it stays silent.
+Host tests: make -C sim frame-test.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ sim/Makefile                      |  11 ++-
+ sim/frametest/test_slot_probe.cpp |  80 ++++++++++++++++++
+ src/core/slot_probe.cpp           |  54 ++++++++++++
+ src/core/slot_probe.h             |  45 ++++++++++
+ src/device/ble_radio.cpp          |  17 ++++
+ src/device/slot_radio.cpp         | 133 ++++++++++++++++++++++++++++++
+ src/device/slot_radio.h           |  25 ++++++
+ src/device/web.cpp                |   2 +-
+ 8 files changed, 362 insertions(+), 5 deletions(-)
+ create mode 100644 sim/frametest/test_slot_probe.cpp
+ create mode 100644 src/core/slot_probe.cpp
+ create mode 100644 src/core/slot_probe.h
+ create mode 100644 src/device/slot_radio.cpp
+ create mode 100644 src/device/slot_radio.h
+
+diff --git a/sim/Makefile b/sim/Makefile
+index 281fa5c..1725ee1 100644
+--- a/sim/Makefile
++++ b/sim/Makefile
+@@ -41,12 +41,15 @@ tiles-test: $(BUILD)/tiles-test
+ 	./$(BUILD)/tiles-test
+ 
+ # wired-radio link logic: MeshCore serial framing and the slot pin-pair probe (no LVGL needed)
+-FRAME_TEST_SRC := frametest/test_serial_frame.cpp $(ROOT)/src/core/serial_frame.cpp
+-$(BUILD)/frame-test: $(FRAME_TEST_SRC) $(ROOT)/src/core/serial_frame.h
++$(BUILD)/frame-test: frametest/test_serial_frame.cpp $(ROOT)/src/core/serial_frame.cpp $(ROOT)/src/core/serial_frame.h
+ 	@mkdir -p $(BUILD)
+-	$(CXX) -std=c++20 -Wall -Wextra -I$(ROOT)/src -o $@ $(FRAME_TEST_SRC)
+-frame-test: $(BUILD)/frame-test
++	$(CXX) -std=c++20 -Wall -Wextra -I$(ROOT)/src -o $@ frametest/test_serial_frame.cpp $(ROOT)/src/core/serial_frame.cpp
++$(BUILD)/probe-test: frametest/test_slot_probe.cpp $(ROOT)/src/core/slot_probe.cpp $(ROOT)/src/core/slot_probe.h
++	@mkdir -p $(BUILD)
++	$(CXX) -std=c++20 -Wall -Wextra -I$(ROOT)/src -o $@ frametest/test_slot_probe.cpp $(ROOT)/src/core/slot_probe.cpp
++frame-test: $(BUILD)/frame-test $(BUILD)/probe-test
+ 	./$(BUILD)/frame-test
++	./$(BUILD)/probe-test
+ 
+ clean:
+ 	rm -rf $(BUILD)
+diff --git a/sim/frametest/test_slot_probe.cpp b/sim/frametest/test_slot_probe.cpp
+new file mode 100644
+index 0000000..9b88c04
+--- /dev/null
++++ b/sim/frametest/test_slot_probe.cpp
+@@ -0,0 +1,80 @@
++// Host test of the wireless-slot pin-pair probe (src/core/slot_probe.cpp): make -C sim frame-test
++#include "core/slot_probe.h"
++#include <cassert>
++#include <cstdio>
++#include <vector>
++
++using namespace st;
++
++static bool same(const std::vector<PinPair> &a, const std::vector<PinPair> &b) {
++  if (a.size() != b.size()) return false;
++  for (size_t i = 0; i < a.size(); i++)
++    if (a[i].tx != b[i].tx || a[i].rx != b[i].rx) return false;
++  return true;
++}
++
++static void order_auto() { assert(same(probeOrder(SlotPins::Auto), {{53, 54}, {27, 28}})); }
++static void order_fixed() {
++  assert(same(probeOrder(SlotPins::V12_27_28), {{27, 28}}));
++  assert(same(probeOrder(SlotPins::V11_53_54), {{53, 54}}));
++}
++
++static void settles_on_answer() {
++  SlotProber p(SlotPins::Auto);
++  p.onTick(0);
++  p.onTick(200);
++  p.onFrame();
++  assert(p.settled());
++  assert(p.current().tx == 53 && p.current().rx == 54);
++  assert(!p.onTick(5000));  // settled: never switches again
++  assert(p.current().tx == 53);
++}
++
++static void advances_when_silent() {
++  SlotProber p(SlotPins::Auto);
++  p.onTick(0);
++  assert(!p.onTick(1000));
++  assert(p.onTick(1600));  // 1500 ms per pair
++  assert(p.current().tx == 27 && p.current().rx == 28);
++  assert(!p.settled() && !p.exhausted());
++}
++
++static void exhausted_then_reports() {
++  SlotProber p(SlotPins::Auto);
++  p.onTick(0);
++  p.onTick(1600);
++  p.onTick(3200);
++  assert(p.exhausted());
++  assert(!p.settled());
++}
++
++static void fixed_never_switches() {
++  SlotProber p(SlotPins::V11_53_54);
++  p.onTick(0);
++  assert(!p.onTick(10000));
++  assert(p.current().tx == 53 && p.current().rx == 54);
++  assert(p.exhausted());  // one pair, silent past its window: the caller reports "no radio" and retries
++}
++
++static void parse_slot_name() {
++  SlotPins s;
++  assert(parseSlotName("slot", s) && s == SlotPins::Auto);
++  assert(parseSlotName("SLOT", s) && s == SlotPins::Auto);
++  assert(parseSlotName("slot:53", s) && s == SlotPins::V11_53_54);
++  assert(parseSlotName("slot:27", s) && s == SlotPins::V12_27_28);
++  assert(!parseSlotName("", s));
++  assert(!parseSlotName("NODE-RAK", s));
++  assert(!parseSlotName("slotty", s));  // a Bluetooth radio named like this stays Bluetooth
++  assert(!parseSlotName("slot:99", s));
++}
++
++int main() {
++  order_auto();
++  order_fixed();
++  settles_on_answer();
++  advances_when_silent();
++  exhausted_then_reports();
++  fixed_never_switches();
++  parse_slot_name();
++  puts("slot probe host test ok (7 tests)");
++}
+diff --git a/src/core/slot_probe.cpp b/src/core/slot_probe.cpp
+new file mode 100644
+index 0000000..7f3dba6
+--- /dev/null
++++ b/src/core/slot_probe.cpp
+@@ -0,0 +1,54 @@
++#include "core/slot_probe.h"
++
++#include <cctype>
++
++namespace st {
++
++std::vector<PinPair> probeOrder(SlotPins s) {
++  switch (s) {
++    case SlotPins::V11_53_54:
++      return {{53, 54}};
++    case SlotPins::V12_27_28:
++      return {{27, 28}};
++    case SlotPins::Auto:
++      break;
++  }
++  return {{53, 54}, {27, 28}};
++}
++
++bool parseSlotName(const std::string &name, SlotPins &out) {
++  std::string n;
++  for (char c : name) n += (char)tolower((unsigned char)c);
++  if (n == "slot") out = SlotPins::Auto;
++  else if (n == "slot:53") out = SlotPins::V11_53_54;
++  else if (n == "slot:27") out = SlotPins::V12_27_28;
++  else return false;
++  return true;
++}
++
++SlotProber::SlotProber(SlotPins s, uint32_t perPairMs) : order_(probeOrder(s)), perPairMs_(perPairMs) {}
++
++void SlotProber::restart() {
++  idx_ = 0;
++  started_ = false;
++  settled_ = false;
++  exhausted_ = false;
++}
++
++bool SlotProber::onTick(uint32_t nowMs) {
++  if (!started_) {
++    started_ = true;
++    pairStart_ = nowMs;
++    return false;
++  }
++  if (settled_ || exhausted_ || nowMs - pairStart_ < perPairMs_) return false;
++  if (idx_ + 1 >= order_.size()) {
++    exhausted_ = true;
++    return false;
++  }
++  idx_++;
++  pairStart_ = nowMs;
++  return true;
++}
++
++}  // namespace st
+diff --git a/src/core/slot_probe.h b/src/core/slot_probe.h
+new file mode 100644
+index 0000000..81c9d14
+--- /dev/null
++++ b/src/core/slot_probe.h
+@@ -0,0 +1,45 @@
++// Which panel pins the wireless slot's UART is on. The slot is the same on every CrowPanel Advanced 7"
++// ESP32-P4, but the GPIOs behind its two UART pins changed: V1.1 uses GPIO53/54, V1.2 and later
++// GPIO27/28. A radio plugged into the slot (a CT62 shuttle running MeshCore companion firmware) is
++// found by trying each pair in turn until one answers.
++#pragma once
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace st {
++
++enum class SlotPins : uint8_t { Auto, V11_53_54, V12_27_28 };
++struct PinPair {
++  int tx;  // panel transmits on this GPIO (slot J9-1)
++  int rx;  // panel receives on this GPIO (slot J11-1)
++};
++
++std::vector<PinPair> probeOrder(SlotPins s);
++
++// The "Radio name" setting picks the link: "slot" (pins found automatically), "slot:53" (V1.1) or
++// "slot:27" (V1.2 and later) mean the radio in the wireless slot; anything else is a Bluetooth name.
++bool parseSlotName(const std::string &name, SlotPins &out);
++
++class SlotProber {
++ public:
++  explicit SlotProber(SlotPins s, uint32_t perPairMs = 1500);
++  PinPair current() const { return order_[idx_]; }
++  // Call regularly. True when it's time to move to the next pair (current() has already moved).
++  bool onTick(uint32_t nowMs);
++  void onFrame() { settled_ = true; }  // a valid frame arrived on current()
++  bool settled() const { return settled_; }
++  bool exhausted() const { return exhausted_; }  // every pair tried, none answered
++  void restart();                                // try again from the first pair
++
++ private:
++  std::vector<PinPair> order_;
++  uint32_t perPairMs_;
++  size_t idx_ = 0;
++  bool started_ = false;
++  uint32_t pairStart_ = 0;
++  bool settled_ = false;
++  bool exhausted_ = false;
++};
++
++}  // namespace st
+diff --git a/src/device/ble_radio.cpp b/src/device/ble_radio.cpp
+index c939498..6a01ca8 100644
+--- a/src/device/ble_radio.cpp
++++ b/src/device/ble_radio.cpp
+@@ -10,6 +10,7 @@
+ #include <WiFi.h>
+ 
+ #include "net.h"
++#include "slot_radio.h"
+ #include <freertos/FreeRTOS.h>
+ #include <freertos/queue.h>
+ 
+@@ -128,6 +129,22 @@ static void task(void *) {
+       continue;
+     }
+     wasOn = true;
++    // "slot", "slot:53" or "slot:27" as the radio name: the radio in the wireless slot, not Bluetooth
++    st::SlotPins slotPins;
++    if (st::parseSlotName(filter, slotPins)) {
++      if (client && client->isConnected()) client->disconnect();
++      SlotHooks h;
++      h.post = [](Event *e) { post(e); };
++      h.status = [](st::RadioState s, const std::string &t) { status(s, t); };
++      h.takeWrite = [](std::vector<uint8_t> *&w) { return xQueueReceive(wrQ, &w, 0) == pdTRUE; };
++      h.keepGoing = [slotPins]() {
++        std::lock_guard<std::mutex> g(cfgMtx);
++        st::SlotPins now;
++        return enabled && !forgetReq && st::parseSlotName(nameFilter, now) && now == slotPins;
++      };
++      runSlot(slotPins, h);
++      continue;
++    }
+     if (!inited) {
+ #if CONFIG_IDF_TARGET_ESP32P4
+       // The P4 has no radio of its own: Bluetooth runs on the ESP32-C6 beside it (ESP-Hosted). Start that link.
+diff --git a/src/device/slot_radio.cpp b/src/device/slot_radio.cpp
+new file mode 100644
+index 0000000..3cdce66
+--- /dev/null
++++ b/src/device/slot_radio.cpp
+@@ -0,0 +1,133 @@
++#include "slot_radio.h"
++
++#include <Arduino.h>
++#include <driver/uart.h>
++
++#include "core/serial_frame.h"
++#include "device/serial_log.h"  // last: Serial is the tee that also keeps the log for the SD card
++
++namespace bleradio {
++
++static constexpr uart_port_t SLOT_UART = UART_NUM_2;  // the slot's UART is UART2 on Elecrow's schematic
++static constexpr uint32_t RETRY_MS = 5000;            // after every pair stayed silent
++static constexpr uint32_t SILENT_MS = 15000;          // a settled radio quiet this long is pinged again
++// CMD_DEVICE_QUERY (22), app protocol version 3: harmless, and every companion answers it
++static const uint8_t PROBE[] = {22, 3};
++
++static bool openOn(const st::PinPair &pp) {
++  if (!uart_is_driver_installed(SLOT_UART)) {
++    uart_config_t cfg = {};
++    cfg.baud_rate = 115200;
++    cfg.data_bits = UART_DATA_8_BITS;
++    cfg.parity = UART_PARITY_DISABLE;
++    cfg.stop_bits = UART_STOP_BITS_1;
++    cfg.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
++    cfg.source_clk = UART_SCLK_DEFAULT;
++    if (uart_driver_install(SLOT_UART, 2048, 1024, 0, nullptr, 0) != ESP_OK) return false;
++    if (uart_param_config(SLOT_UART, &cfg) != ESP_OK) return false;
++  }
++  if (uart_set_pin(SLOT_UART, pp.tx, pp.rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK) return false;
++  uart_flush_input(SLOT_UART);
++  return true;
++}
++
++static void send(const uint8_t *d, size_t n) {
++  std::vector<uint8_t> f = st::encodeFrame(d, n);
++  if (!f.empty()) uart_write_bytes(SLOT_UART, f.data(), f.size());
++}
++
++static void connectedEvent(SlotHooks const &h, const st::PinPair &pp) {
++  Event *e = new Event();
++  e->type = BE_CONNECTED;
++  e->text = "Slot radio (GPIO" + std::to_string(pp.tx) + "/" + std::to_string(pp.rx) + ")";
++  h.post(e);
++}
++
++static void disconnectedEvent(SlotHooks const &h, const std::string &why) {
++  Event *e = new Event();
++  e->type = BE_DISCONNECTED;
++  e->text = why;
++  h.post(e);
++}
++
++void runSlot(st::SlotPins pins, const SlotHooks &h) {
++  st::SlotProber prober(pins);
++  st::FrameDecoder dec;
++  std::vector<uint8_t> frame;
++  bool up = false, opened = false;
++  uint32_t lastRx = 0, lastProbe = 0, retryAt = 0;
++  h.status(st::R_SCANNING, "Looking for the radio in the wireless slot...");
++
++  while (h.keepGoing()) {
++    uint32_t now = millis();
++    if (prober.exhausted()) {  // nobody answered on any pair
++      if (!retryAt) {
++        Serial.println("[slot] no radio answered in the wireless slot; retrying");
++        h.status(st::R_SCANNING, "No radio in the wireless slot");
++        retryAt = now + RETRY_MS;
++      }
++      if ((int32_t)(now - retryAt) < 0) {
++        vTaskDelay(pdMS_TO_TICKS(100));
++        continue;
++      }
++      retryAt = 0;
++      prober.restart();
++      opened = false;
++    }
++    if (!opened || prober.onTick(now)) {  // (re)open on the pair being tried
++      if (!openOn(prober.current())) {
++        h.status(st::R_OFF, "Slot UART could not be opened");
++        vTaskDelay(pdMS_TO_TICKS(1000));
++        continue;
++      }
++      opened = true;
++      dec.reset();
++      prober.onTick(now);  // starts this pair's window on a fresh start (no-op otherwise)
++      send(PROBE, sizeof PROBE);
++      lastProbe = now;
++    }
++
++    // frames the UI wants sent (only once the radio is known to be there)
++    std::vector<uint8_t> *w;
++    while (h.takeWrite(w)) {
++      if (up) send(w->data(), w->size());
++      delete w;
++    }
++
++    uint8_t buf[256];
++    int n = uart_read_bytes(SLOT_UART, buf, sizeof buf, pdMS_TO_TICKS(10));
++    for (int i = 0; i < n; i++) {
++      if (!dec.push(buf[i], frame)) continue;
++      lastRx = now;
++      if (!prober.settled()) {  // the probe's answer: the radio is on this pair
++        prober.onFrame();
++        st::PinPair pp = prober.current();
++        Serial.printf("[slot] radio answered on GPIO%d/%d\n", pp.tx, pp.rx);
++        up = true;
++        connectedEvent(h, pp);  // the UI starts its own conversation (APP_START...) now
++        continue;               // the probe's reply itself is not for the UI
++      }
++      Event *e = new Event();
++      e->type = BE_FRAME;
++      e->data.swap(frame);
++      h.post(e);
++    }
++
++    // a radio that went quiet (unplugged, reset, crashed): ping it; no answer by the next window -> lost
++    if (up && now - lastRx > SILENT_MS) {
++      if (lastProbe < lastRx || now - lastProbe > SILENT_MS) {
++        send(PROBE, sizeof PROBE);
++        lastProbe = now;
++      } else if (now - lastProbe > 3000) {
++        Serial.println("[slot] radio stopped answering");
++        up = false;
++        disconnectedEvent(h, "slot radio stopped answering");
++        prober.restart();
++        opened = false;
++      }
++    }
++  }
++  if (up) disconnectedEvent(h, "starting over");
++}
++
++}  // namespace bleradio
+diff --git a/src/device/slot_radio.h b/src/device/slot_radio.h
+new file mode 100644
+index 0000000..5457873
+--- /dev/null
++++ b/src/device/slot_radio.h
+@@ -0,0 +1,25 @@
++// The radio in the wireless slot: a CT62 shuttle (ESP32-C3 + SX1262) running MeshCore companion
++// firmware, wired to the panel's slot UART. Same companion protocol as Bluetooth, carried in MeshCore's
++// serial framing (core/serial_frame.h). Run from the radio task in ble_radio.cpp.
++#pragma once
++#include <cstdint>
++#include <functional>
++#include <vector>
++
++#include "ble_radio.h"
++#include "core/slot_probe.h"
++
++namespace bleradio {
++
++struct SlotHooks {
++  std::function<void(Event *)> post;                                // to the UI queue (takes ownership)
++  std::function<void(st::RadioState, const std::string &)> status;  // a status line for the UI
++  std::function<bool(std::vector<uint8_t> *&)> takeWrite;           // next frame the UI wants sent
++  std::function<bool()> keepGoing;  // false: settings changed (radio off, another link, forget)
++};
++
++// Runs until keepGoing() says stop. Finds the pin pair, says BE_CONNECTED once the radio answers,
++// then carries frames both ways. A silent or missing radio is reported and retried; never blocks the UI.
++void runSlot(st::SlotPins pins, const SlotHooks &h);
++
++}  // namespace bleradio
+diff --git a/src/device/web.cpp b/src/device/web.cpp
+index 2f27a98..68dea57 100644
+--- a/src/device/web.cpp
++++ b/src/device/web.cpp
+@@ -262,7 +262,7 @@ static void handleRoot() {
+   h += check("alnew", "Alert on new nodes inside the radius", s.alertNewNodes);
+   h += check("sound", "Beep on alerts", s.alertSound);
+   h += "<h2>YOUR RADIO</h2><p class=h>Send and receive on the mesh through your own MeshCore companion radio (e.g. XIAO nRF52840 + Wio-SX1262 with Companion Radio BLE firmware). Turn it on or off with the data source above. Disconnect the phone app from it first.</p>";
+-  h += text("rname", "Radio name (optional)", s.radioName, "Part of the Bluetooth name, e.g. MeshCore-DudeXIAO. Empty = nearest MeshCore radio.");
++  h += text("rname", "Radio name (optional)", s.radioName, "Part of the Bluetooth name, e.g. MeshCore-DudeXIAO. Empty = nearest MeshCore radio. slot = the radio in the wireless slot (slot:53 for a V1.1 panel, slot:27 for V1.2 and later, if finding it automatically fails).");
+   h += numF("rpin", "Radio Bluetooth PIN", s.radioPin, 0, 999999, "MeshCore default is 123456.");
+   h += check("chatsd", "Keep my chats on the SD card", s.chatsToSd);
+   h += "<p class=h>Messages you send and receive on MESHtop are saved on the memory card, so they're still there after a restart. Read them on the <a href=/messages>Messages page</a>.</p>";
+-- 
+2.51.0.windows.1
+

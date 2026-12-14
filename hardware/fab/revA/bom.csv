@@ -1,0 +1,19 @@
+Item,Designator,Qty,Manufacturer,Mfg Part #,Description,Package,Type,LCSC #,Alternate,Notes
+1,C1,1,Samsung,CL31A226KPHNNNE,22uF 10V X5R 10% 1206,C_1206_3216Metric,SMD,C5672,,
+2,"C2,C7,C8,C9,C10",5,Samsung,CL05B104KO5NNNC,100nF 16V X7R 10% 0402,C_0402_1005Metric,SMD,C1525,,
+3,"C3,C4,C5,C6,C11",5,Samsung,CL05A105KO5NNNC,1uF 16V X5R 10% 0402,C_0402_1005Metric,SMD,C29266,,16 V rating: C3 sits on 5 V USB
+4,F1,1,Bourns,MF-NSMF050-2,PTC resettable fuse 500mA hold 1A trip 13.2V 1206,Fuse_1206_3216Metric,SMD,C75464,,
+5,J2,1,Korean Hroparts Elec,TYPE-C-31-M-12,"USB-C receptacle 16P, top mount",USB_C_HRO_TYPE-C-31-M-12_Narrow,SMD + THT shell legs,C165948,,Hand-solder and inspect all four plated shell legs after SMT (no paste on them in the stencil). Land per HRO drawing 2020-12-08
+6,"Q1,Q2",2,Nexperia,"2N7002,215",N-MOSFET 60V 300mA SOT-23,SOT-23,SMD,C65189,,
+7,"R1,R2,R3,R4,R7,R9,R10,R11,R16",9,UNI-ROYAL,0402WGF1002TCE,10k 1% 1/16W 0402,R_0402_1005Metric,SMD,C25744,,
+8,"R5,R6",2,UNI-ROYAL,0402WGF5101TCE,5.1k 1% 1/16W 0402,R_0402_1005Metric,SMD,C25905,,USB-C CC pull-downs
+9,R12,1,UNI-ROYAL,0402WGF1803TCE,180k 1% 1/16W 0402,R_0402_1005Metric,SMD,C25760,,Must be 1 %: sets the panel->USB switchover
+10,R13,1,UNI-ROYAL,0402WGF1003TCE,100k 1% 1/16W 0402,R_0402_1005Metric,SMD,C25741,,Must be 1 %: sets the panel->USB switchover
+11,"R14,R15",2,UNI-ROYAL,0402WGF1003TCE,100k 1% 1/16W 0402,R_0402_1005Metric,SMD,C25741,,
+12,SW1,1,C&K,KMR221NGLFS,"Tactile switch SPST 2N, 4 terminals, NO ground pin (KMR2 NG)",SW_Push_1P1T_NO_CK_KMR2,SMD,C269272,KMR211NGLFS,"NG = no ground pin: the land has 4 pads, a G part won't seat. LCSC stock 0 on 2026-12-13: DigiKey/Mouser. Low-current (ULC) variant preferred if offered"
+13,SW2,1,C&K,KMR221NGLFS,"Tactile switch SPST 2N, 4 terminals, NO ground pin (KMR2 NG)",SW_Push_1P1T_NO_CK_KMR2,SMD,C269272,KMR211NGLFS,"NG = no ground pin: the land has 4 pads, a G part won't seat. LCSC stock 0 on 2026-12-13: DigiKey/Mouser. Low-current (ULC) variant preferred if offered"
+14,U1,1,Heltec Automation,HT-CT62-HF,"ESP32-C3 + SX1262 LoRa module, castellated",Heltec_HT-CT62,SMD,,,"Buy for me from Heltec, or consigned. HF (sub-GHz high band) variant for US 902-928 MHz; confirm the exact order code with Heltec. Do NOT substitute HT-CT62-LF. Pin 1 per assembly-top.pdf"
+15,U2,1,Texas Instruments,TPD2E2U06DCKR,2-ch USB ESD protection SC-70-3,SOT-323_SC-70,SMD,C1855726,TPD2E2U06QDCKRQ1,LCSC stock 0 on 2026-12-13: source from DigiKey/Mouser or use the TI alternate (same package)
+16,U3,1,Diodes Inc,AP2112K-3.3TRG1,LDO 3.3V 600mA SOT-25,SOT-23-5,SMD,C51118,,
+17,U4,1,Texas Instruments,TPS2116DRLR,Priority power mux 2.5A SOT-583,SOT-583-8_Narrow,SMD,C3235557,,
+18,"U6,U7",2,Texas Instruments,SN74LVC1T45DCKR,1-bit dual-supply bus transceiver SC-70-6,SOT-363_SC-70-6,SMD,C9382,,
