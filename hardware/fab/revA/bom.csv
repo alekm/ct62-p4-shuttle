@@ -13,7 +13,7 @@ Item,Designator,Qty,Manufacturer,Mfg Part #,Description,Package,Type,LCSC #,Alte
 12,SW1,1,C&K,KMR221NGLFS,"Tactile switch SPST 2N, 4 terminals, NO ground pin (KMR2 NG)",SW_Push_1P1T_NO_CK_KMR2,SMD,C269272,KMR211NGLFS,"NG = no ground pin: the land has 4 pads, a G part won't seat. LCSC stock 0 on 2026-12-13: DigiKey/Mouser. Low-current (ULC) variant preferred if offered"
 13,SW2,1,C&K,KMR221NGLFS,"Tactile switch SPST 2N, 4 terminals, NO ground pin (KMR2 NG)",SW_Push_1P1T_NO_CK_KMR2,SMD,C269272,KMR211NGLFS,"NG = no ground pin: the land has 4 pads, a G part won't seat. LCSC stock 0 on 2026-12-13: DigiKey/Mouser. Low-current (ULC) variant preferred if offered"
 14,U1,1,Heltec Automation,HT-CT62-HF,"ESP32-C3 + SX1262 LoRa module, castellated",Heltec_HT-CT62,SMD,,,"Buy for me from Heltec, or consigned. HF (sub-GHz high band) variant for US 902-928 MHz; confirm the exact order code with Heltec. Do NOT substitute HT-CT62-LF. Pin 1 per assembly-top.pdf"
-15,U2,1,Texas Instruments,TPD2E2U06DCKR,2-ch USB ESD protection SC-70-3,SOT-323_SC-70,SMD,C1855726,TPD2E2U06QDCKRQ1,LCSC stock 0 on 2026-12-13: source from DigiKey/Mouser or use the TI alternate (same package)
+15,U2,1,TECH PUBLIC,TPD2E2U06DCKR-TP,2-ch USB ESD protection SC-70-3,SOT-323_SC-70,SMD,C5350871,"TPD2E2U06DCKR (TI, C1855726); TPD2E2U06QDCKRQ1 (TI)","As built for rev A (PCBWay, 2026-12-17): TI part out of stock at LCSC. Same SC-70-3 pinout as TI (1=D+, 2=D-, 3=GND)"
 16,U3,1,Diodes Inc,AP2112K-3.3TRG1,LDO 3.3V 600mA SOT-25,SOT-23-5,SMD,C51118,,
 17,U4,1,Texas Instruments,TPS2116DRLR,Priority power mux 2.5A SOT-583,SOT-583-8_Narrow,SMD,C3235557,,
 18,"U6,U7",2,Texas Instruments,SN74LVC1T45DCKR,1-bit dual-supply bus transceiver SC-70-6,SOT-363_SC-70-6,SMD,C9382,,

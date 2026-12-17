@@ -41,6 +41,8 @@ The two C&K switches are about a third of the parts cost.
 
 **Stock at LCSC (2026-12-13):** KMR221NGLFS 0, KMR211NGLFS 6, TPD2E2U06DCKR 0. PCBWay also sources from DigiKey and Mouser. The BOM gives alternates: KMR211NGLFS, and TI's TPD2E2U06QDCKRQ1, same SC-70 package.
 
+**As built (PCBWay order, 2026-12-17):** U2 is Tech Public **TPD2E2U06DCKR-TP** (LCSC C5350871, $0.29), not the TI part, which was out of stock (PCBWay quoted it at $9.18). Same SC-70-3 package and pinout. `bom.csv` now lists it as the primary part, with the TI parts as alternates. Every other part was bought as listed. `assembly-upload/` holds the files as uploaded, with the original TI line.
+
 ## PCBWay instant price, bare boards (2026-12-13, public calculator, no files uploaded)
 
 2 layers, 28 × 41.5 mm, 1.6 mm, TG150, 6/6 mil, 0.3 mm min hole, matte black, white silk, ENIG, 3–4 day build. "Final price is subject to our review."

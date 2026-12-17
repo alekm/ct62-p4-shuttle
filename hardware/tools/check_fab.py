@@ -10,7 +10,7 @@ BOM_COLS = ("Item", "Designator", "Qty", "Manufacturer", "Mfg Part #", "Descript
 CPL_COLS = ("Designator", "Mid X", "Mid Y", "Layer", "Rotation")
 OUTLINE = (28.0, 41.5)
 # Independent of export_fab.PARTS, so a wrong entry there can't certify itself (fab reviews: Astra I4, Ergo M2).
-CRITICAL = {"R12": "0402WGF1803TCE", "R13": "0402WGF1003TCE", "F1": "MF-NSMF050-2", "U2": "TPD2E2U06DCKR", "U3": "AP2112K-3.3TRG1",
+CRITICAL = {"R12": "0402WGF1803TCE", "R13": "0402WGF1003TCE", "F1": "MF-NSMF050-2", "U2": "TPD2E2U06DCKR-TP", "U3": "AP2112K-3.3TRG1",
             "U4": "TPS2116DRLR", "U6": "SN74LVC1T45DCKR", "U7": "SN74LVC1T45DCKR", "C4": "CL05A105KO5NNNC", "C11": "CL05A105KO5NNNC",
             "J2": "TYPE-C-31-M-12", "U1": "HT-CT62-HF"}
 NO_GROUND_KMR2 = re.compile(r"^KMR2\d\dNGLFS$")   # the board's KMR2 land has 4 pads: a G (ground-pin) part doesn't fit (fab reviews: all three)
