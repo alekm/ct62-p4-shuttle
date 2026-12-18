@@ -20,7 +20,8 @@ slot's UART.
 |---|---|
 | 7", V1.1 | Designed against Elecrow's V1.1 board files; first boards will be tested on a V1.1 panel |
 | 7", V1.2, V1.3, V2.0 | Should fit: slot pins, power and position are identical in Elecrow's design files. The panel's UART GPIOs differ (27/28 vs 53/54 on V1.1); the MESHtop patch auto-detects them. Not yet tested on hardware. |
-| 5", 9" | Unknown: may share the slot, not checked |
+| 9", 10.1" | Likely: Elecrow's example code uses the same slot pins as the 7". MESHtop 4.0.2 runs on both (tested). The slot's position and fit on these boards are not yet checked. |
+| 5" | Unknown: may share the slot, not checked |
 
 Reports from other panel revisions are welcome.
 
