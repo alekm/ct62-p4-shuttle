@@ -1,6 +1,6 @@
 # CT62 Slot Shuttle
 
-> **Status: rev A, untested.** The first five boards are in fab (December 2026). Don't order boards from these files until the first article is checked; results will be posted here.
+> **Status (2026-12-24): concept proven on the bench; the rev A board itself is still untested.** The first five boards are in assembly. Don't order boards from these files until the first article is checked; results will be posted here.
 
 A plug-in radio board for the wireless slot of the Elecrow CrowPanel Advanced
 7" ESP32-P4. It carries a Heltec HT-CT62 (ESP32-C3 + SX1262). The CT62 runs
@@ -14,11 +14,39 @@ slot's UART.
 </p>
 <p align="center"><em>Rev A renders (top, bottom). 28.0 × 41.5 mm.</em></p>
 
+## Bench status, 2026-12-24
+
+Tested with an off-the-shelf HT-CT62 dev board (Elecrow LoRa-Shuttle) wired by
+jumpers to the wireless slot of a 7" V1.1 panel. **This was not the rev A board.**
+The CT62 ran the MeshCore companion build from `firmware/`, and the panel ran
+MESHtop 4.0.5 with the slot patches merged in. The patches in `firmware/` have not
+been refreshed for 4.0.5 yet.
+
+| Check | Result |
+|---|---|
+| Panel finds the radio over the slot UART (GPIO 53/54 on V1.1) | Pass; it also reconnects after a panel restart |
+| Radio powered only from the slot's 3.3 V, 22 dBm | Pass: 5 of 5 channel messages sent, each heard by 2 repeaters |
+| Antenna on the top edge of the panel, in a printed mount | Pass in a short test |
+| Small PCB antenna within about 2 in (5 cm) of the jumper wires, 22 dBm | **Fail: the panel resets** (watchdog) |
+| Same antenna on the other side of the panel | Pass |
+
+**What we learned:** at 22 dBm the jumper wires pick up the transmit signal and carry
+it into the panel. Rev A plugs straight into the slot, so it has no jumpers, but that
+still has to be proven. Until then, keep the antenna and its lead on the opposite side
+from the slot, and don't let the antenna connector's metal touch the panel.
+
+**Known issue:** the CT62 build reports a false battery voltage (about 5 to 6 V), because
+no battery is wired to its sense pin.
+
+**Still to do on rev A:** first-article check, the same antenna test right beside the
+board, metered 3.3 V dip while transmitting, cold starts, unplug and replug, running
+from the panel's battery, and slot fit on the 9" and 10.1" panels.
+
 ## Compatibility
 
 | CrowPanel Advanced ESP32-P4 | Status |
 |---|---|
-| 7", V1.1 | Designed against Elecrow's V1.1 board files; first boards will be tested on a V1.1 panel |
+| 7", V1.1 | Designed against Elecrow's V1.1 board files. Slot UART and 3.3 V power tested on a V1.1 panel with a dev board; rev A not yet tested |
 | 7", V1.2, V1.3, V2.0 | Should fit: slot pins, power and position are identical in Elecrow's design files. The panel's UART GPIOs differ (27/28 vs 53/54 on V1.1); the MESHtop patch auto-detects them. Not yet tested on hardware. |
 | 9", 10.1" | Likely: Elecrow's example code uses the same slot pins as the 7". MESHtop 4.0.2 runs on both (tested). The slot's position and fit on these boards are not yet checked. |
 | 5" | Unknown: may share the slot, not checked |
